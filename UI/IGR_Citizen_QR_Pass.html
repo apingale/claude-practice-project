@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>IGR Registration Pass</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script>window.QRCodeLoaded = typeof QRCode !== 'undefined';</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy: #0F2649;
+    --navy-mid: #1B3A6B;
+    --blue: #2E6DA4;
+    --blue-light: #D6E8FA;
+    --gold: #C45911;
+    --gold-light: #FCE4D6;
+    --green: #1D6B3A;
+    --green-light: #D4EDDA;
+    --text: #1A1A2E;
+    --muted: #5A6070;
+    --border: #DEE3EC;
+    --surface: #F7F9FC;
+    --white: #FFFFFF;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: linear-gradient(145deg, #0A1628 0%, #1B3A6B 50%, #0F2649 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 20px 16px 40px;
+  }
+
+  .outer {
+    width: 100%;
+    max-width: 420px;
+  }
+
+  /* Header bar */
+  .gov-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 0 4px;
+  }
+  .gov-seal {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--gold);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .gov-title { color: rgba(255,255,255,0.9); }
+  .gov-title h1 { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; }
+  .gov-title p { font-size: 11px; color: rgba(255,255,255,0.55); margin-top: 1px; }
+
+  /* Main card - ticket style */
+  .ticket {
+    background: var(--white);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+  }
+
+  /* Ticket top band */
+  .ticket-top {
+    background: var(--navy);
+    padding: 20px 24px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .ticket-top::before {
+    content: '';
+    position: absolute;
+    right: -40px; top: -40px;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.04);
+  }
+  .ticket-top::after {
+    content: '';
+    position: absolute;
+    right: 20px; bottom: -30px;
+    width: 100px; height: 100px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.03);
+  }
+
+  .reg-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: rgba(255,255,255,0.45);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .applicant-name {
+    font-size: 22px;
+    font-weight: 600;
+    color: #FFFFFF;
+    line-height: 1.15;
+    margin-bottom: 4px;
+  }
+  .reg-number {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: rgba(255,255,255,0.5);
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    background: rgba(29, 107, 58, 0.3);
+    border: 1px solid rgba(29,107,58,0.5);
+    color: #7FD9A0;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 20px;
+    letter-spacing: 0.04em;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #5BC47A;
+    animation: pulse-green 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse-green {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.8); }
+  }
+
+  /* Tear line */
+  .tear-line {
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+  .tear-notch {
+    width: 24px; height: 24px;
+    background: linear-gradient(145deg, #0A1628, #1B3A6B);
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .tear-dashes {
+    flex: 1;
+    border-top: 2px dashed var(--border);
+    margin: 0 -2px;
+  }
+
+  /* Ticket body */
+  .ticket-body { padding: 20px 24px; }
+
+  /* Info grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .info-item {}
+  .info-item.full { grid-column: 1 / -1; }
+  .info-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .info-value {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .info-value.mono {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+  }
+  .info-value.highlight {
+    color: var(--navy-mid);
+    font-weight: 600;
+  }
+  .info-value.big {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--navy);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Visitor pills */
+  .visitor-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .pill {
+    background: var(--blue-light);
+    color: var(--navy-mid);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+
+  /* Divider */
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 16px 0;
+  }
+
+  /* QR section */
+  .qr-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 0 8px;
+  }
+  .qr-wrapper {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 16px;
+    padding: 14px;
+    position: relative;
+  }
+  .qr-corner {
+    position: absolute;
+    width: 18px; height: 18px;
+    border-color: var(--gold);
+    border-style: solid;
+  }
+  .qr-corner.tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+  .qr-corner.tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+  .qr-corner.bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+  .qr-corner.br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+
+  canvas#qrCanvas { display: block; border-radius: 4px; }
+
+  .qr-caption {
+    margin-top: 12px;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.03em;
+  }
+  .qr-caption strong { color: var(--navy-mid); }
+
+  /* Footer band */
+  .ticket-footer {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .footer-note { font-size: 10px; color: var(--muted); line-height: 1.5; }
+  .barcode-strip {
+    font-family: 'DM Mono', monospace;
+    font-size: 8px;
+    color: var(--border);
+    letter-spacing: 0.1em;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+  }
+
+  /* Action buttons below ticket */
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .btn {
+    padding: 12px;
+    border-radius: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: opacity 0.15s;
+  }
+  .btn:active { opacity: 0.8; }
+  .btn-primary {
+    background: var(--gold);
+    color: white;
+  }
+  .btn-secondary {
+    background: rgba(255,255,255,0.12);
+    color: rgba(255,255,255,0.85);
+  }
+
+  /* Disclaimer */
+  .disclaimer {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 10px;
+    color: rgba(255,255,255,0.3);
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<div class="outer">
+
+  <div class="gov-header">
+    <div class="gov-seal">⚖</div>
+    <div class="gov-title">
+      <h1>INSPECTOR GENERAL OF REGISTRATION</h1>
+      <p>Maharashtra, India — IGR Digital Pass</p>
+    </div>
+  </div>
+
+  <div class="ticket">
+    <!-- Top band -->
+    <div class="ticket-top">
+      <div class="reg-label">Applicant Name</div>
+      <div class="applicant-name" id="applicantName">Rajesh Kumar Sharma</div>
+      <div class="reg-number" id="regNumber">PDE/2025/MH/0047821</div>
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        REGISTRATION CONFIRMED
+      </div>
+    </div>
+
+    <!-- Tear line -->
+    <div class="tear-line">
+      <div class="tear-notch"></div>
+      <div class="tear-dashes"></div>
+      <div class="tear-notch"></div>
+    </div>
+
+    <!-- Body -->
+    <div class="ticket-body">
+      <div class="info-grid">
+
+        <div class="info-item">
+          <div class="info-label">Booking Token</div>
+          <div class="info-value big" id="bookingToken">B-042</div>
+        </div>
+
+        <div class="info-item">
+          <div class="info-label">Scheduled Time</div>
+          <div class="info-value highlight" id="schedTime">10:30 AM</div>
+          <div class="info-value mono" id="schedDate">Wed, 04 Jun 2025</div>
+        </div>
+
+        <div class="info-item full">
+          <div class="info-label">SRO Office</div>
+          <div class="info-value highlight" id="sroName">Sub-Registrar Office, Pune-3</div>
+          <div class="info-value" style="font-size:12px; color:var(--muted); margin-top:2px" id="sroAddress">Camp Area, Pune – 411001, Maharashtra</div>
+        </div>
+
+        <div class="info-item full">
+          <div class="info-label">Document Type</div>
+          <div class="info-value" id="docType">Sale Deed – Residential Flat</div>
+        </div>
+
+        <div class="info-item full">
+          <div class="info-label">Persons Visiting <span style="color:var(--blue); font-size:9px">( tap pill to view names )</span></div>
+          <div class="visitor-pills" id="visitorPills">
+            <span class="pill">1 · Rajesh Kumar Sharma</span>
+            <span class="pill">2 · Sunita Sharma</span>
+            <span class="pill">3 · Advocate Mehta</span>
+          </div>
+        </div>
+
+        <div class="info-item">
+          <div class="info-label">Slot Capacity</div>
+          <div class="info-value mono" id="slotInfo">Slot 3 of 25</div>
+        </div>
+
+        <div class="info-item">
+          <div class="info-label">Article Type</div>
+          <div class="info-value mono" id="articleType">Art. 25 – Sale</div>
+        </div>
+
+      </div>
+
+      <hr class="section-divider">
+
+      <!-- QR Code -->
+      <div class="qr-section">
+        <div class="qr-wrapper">
+          <div class="qr-corner tl"></div>
+          <div class="qr-corner tr"></div>
+          <div class="qr-corner bl"></div>
+          <div class="qr-corner br"></div>
+          <img id="qrImage" alt="QR Code" style="width:200px;height:200px;border-radius:4px;display:none">
+          <canvas id="qrCanvas" style="border-radius:4px"></canvas>
+        </div>
+        <div class="qr-caption">
+          <strong>Present this QR at SRO Entry Scanner</strong><br>
+          Valid for <strong id="validDate">04 Jun 2025</strong> · One-time use · Do not share
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="ticket-footer">
+      <div class="footer-note">
+        IGR Maharashtra · Govt. of Maharashtra<br>
+        This is a digitally generated pass. No signature required.<br>
+        Helpline: 1800-599-4444
+      </div>
+      <div class="barcode-strip" id="barcodeStrip">PDE2025MH0047821B042PUNE3</div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" onclick="window.print()">📥 Download PDF</button>
+    <button class="btn btn-secondary" onclick="sharePass()">↗ Share Pass</button>
+  </div>
+
+  <p class="disclaimer">
+    This pass is issued automatically after successful PDE submission.<br>
+    Carry Aadhaar card as supporting ID at the SRO.
+  </p>
+
+</div>
+
+<script>
+// ── Pass Data — uses today's date so QR is always valid for scanning ──
+const today = new Date();
+const todayISO = today.toISOString().split('T')[0];
+const todayFormatted = today.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+
+const passData = {
+  applicantName: "Rajesh Kumar Sharma",
+  pdeRef: "PDE/2025/MH/0047821",
+  bookingToken: "B-042",
+  schedTime: "10:30 AM",
+  schedDate: todayFormatted,
+  sroCode: "MH-PUNE-03",
+  sroName: "Sub-Registrar Office, Pune-3",
+  sroAddress: "Camp Area, Pune – 411001, Maharashtra",
+  docType: "Sale Deed – Residential Flat",
+  articleType: "Art. 25 – Sale",
+  slotNumber: 3,
+  slotCapacity: 25,
+  visitors: [
+    { id: 1, name: "Rajesh Kumar Sharma", role: "Buyer" },
+    { id: 2, name: "Sunita Sharma", role: "Co-Buyer" },
+    { id: 3, name: "Advocate P.B. Mehta", role: "Authorized Rep." }
+  ],
+  issuedAt: new Date().toISOString(),
+  validFor: todayISO,
+  checksum: "IGR2025A7F3B"
+};
+
+// ── Build QR payload (same format Scanner App expects) ──
+const qrPayload = JSON.stringify({
+  ref: passData.pdeRef,
+  token: passData.bookingToken,
+  sro: passData.sroCode,
+  date: passData.validFor,
+  time: passData.schedTime,
+  visitors: passData.visitors.length,
+  names: passData.visitors.map(v => v.name).join("|"),
+  roles: passData.visitors.map(v => v.role).join("|"),
+  slot: passData.slotNumber,
+  cap: passData.slotCapacity,
+  article: passData.articleType,
+  chk: passData.checksum
+});
+
+// ── Generate QR Code ──
+window.addEventListener('DOMContentLoaded', () => {
+  const canvas = document.getElementById('qrCanvas');
+  const qrImage = document.getElementById('qrImage');
+
+  // Try server-generated QR first (works without CDN)
+  const apiBase = window.location.origin;
+  qrImage.src = `${apiBase}/api/qr/${encodeURIComponent(passData.pdeRef)}`;
+  qrImage.onload = () => {
+    qrImage.style.display = 'block';
+    canvas.style.display = 'none';
+  };
+  qrImage.onerror = () => {
+    // Fallback: use CDN library if available
+    if (typeof QRCode !== 'undefined') {
+      canvas.style.display = 'block';
+      qrImage.style.display = 'none';
+      QRCode.toCanvas(canvas, qrPayload, {
+        width: 200,
+        margin: 1,
+        color: { dark: '#0F2649', light: '#FFFFFF' },
+        errorCorrectionLevel: 'H'
+      }, err => { if (err) console.error(err); });
+    }
+  };
+
+  // Update DOM from data
+  document.getElementById('applicantName').textContent = passData.applicantName;
+  document.getElementById('regNumber').textContent = passData.pdeRef;
+  document.getElementById('bookingToken').textContent = passData.bookingToken;
+  document.getElementById('schedTime').textContent = passData.schedTime;
+  document.getElementById('schedDate').textContent = passData.schedDate;
+  document.getElementById('sroName').textContent = passData.sroName;
+  document.getElementById('sroAddress').textContent = passData.sroAddress;
+  document.getElementById('docType').textContent = passData.docType;
+  document.getElementById('articleType').textContent = passData.articleType;
+  document.getElementById('slotInfo').textContent = `Slot ${passData.slotNumber} of ${passData.slotCapacity}`;
+  document.getElementById('validDate').textContent = passData.schedDate;
+  document.getElementById('barcodeStrip').textContent = passData.pdeRef.replace(/\//g,'') + passData.bookingToken.replace('-','');
+
+  // Visitor pills
+  const pills = document.getElementById('visitorPills');
+  pills.innerHTML = passData.visitors.map(v =>
+    `<span class="pill">${v.id} · ${v.name}</span>`
+  ).join('');
+});
+
+function sharePass() {
+  if (navigator.share) {
+    navigator.share({
+      title: 'IGR Registration Pass',
+      text: `Registration Pass for ${passData.applicantName} – ${passData.schedDate} at ${passData.sroName}`,
+      url: window.location.href
+    });
+  } else {
+    navigator.clipboard.writeText(window.location.href)
+      .then(() => alert('Pass link copied to clipboard!'));
+  }
+}
+</script>
+</body>
+</html>

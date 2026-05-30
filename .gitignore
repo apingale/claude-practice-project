@@ -1,0 +1,93 @@
+# See http://help.github.com/ignore-files/ for more about ignoring files.
+
+# compiled output
+/dist
+/tmp
+/out-tsc
+/build
+dist/
+tmp/
+out-tsc/
+build/
+bundle-dist/
+bundle-desktop/
+bundle-mobile/
+package-lock.json
+**/svg-set.js
+/.hooks/git-log.md
+/.changelog/git/
+**/.angular/*
+**/.nx/*
+# Only exists if Bazel was run
+/bazel-out
+# dependencies
+/node_modules
+node_modules/
+
+# profiling files
+chrome-profiler-events.json
+speed-measure-plugin.json
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode
+.vscode/*
+.vscode/**
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+# misc
+/.sass-cache
+/connect.lock
+/coverage
+coverage/
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+package-lock.json
+tools/mocks/*/lib
+
+# System Files
+.DS_Store
+Thumbs.db
+
+# Allure Report Files
+allure-results
+allure-report
+ada-allure-results
+reports
+
+# JEST Report filess
+**/jest-html-report/*
+
+debug.log
+tools/story-book/storybook-static/
+tools/mocks/my-trips-mock/lib/
+apps/**/tests/lib
+
+performance-handler/lib
+
+.nx/cache
+.angular
+.orxe-upgrade
+reports.json
+
+
+# Test
+orxe-test-data
+test-initiator/lib
+# test build output
+**/tests/lib

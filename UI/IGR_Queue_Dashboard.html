@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IGR-Registration Booking Management — SRO Dashboard</title>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F4F6FA;
+    --white: #FFFFFF;
+    --navy: #0C1F3F;
+    --navy2: #153057;
+    --blue: #1A5CA8;
+    --blue-light: #E8F0FB;
+    --green: #0F7B3C;
+    --green-light: #E6F5ED;
+    --amber: #9A5F00;
+    --amber-light: #FFF3DC;
+    --red: #C0392B;
+    --red-light: #FDECEA;
+    --purple: #5A3FA0;
+    --purple-light: #F0EBFF;
+    --muted: #6B7280;
+    --border: #E1E5EE;
+    --text: #1A1A2E;
+    --shadow: 0 1px 4px rgba(0,0,0,0.07), 0 4px 12px rgba(0,0,0,0.04);
+  }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── TOP NAV ── */
+  .topnav {
+    background: var(--navy);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .topnav-left { display: flex; align-items: center; gap: 14px; }
+  .nav-logo { font-size: 18px; }
+  .nav-title h1 { font-size: 14px; font-weight: 600; color: #fff; }
+  .nav-title p { font-size: 11px; color: rgba(255,255,255,0.45); }
+  .nav-right { display: flex; align-items: center; gap: 16px; }
+  .live-chip {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(15,123,60,0.3);
+    border: 1px solid rgba(15,123,60,0.6);
+    color: #4ADE80;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 20px;
+    letter-spacing: 0.06em;
+  }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; animation: live 1.8s ease-in-out infinite; }
+  @keyframes live { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .clock {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: rgba(255,255,255,0.6);
+  }
+  .sro-badge {
+    background: rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.75);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  /* ── LAYOUT ── */
+  .dashboard { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+
+  /* ── KPI ROW ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 900px) { .kpi-row { grid-template-columns: repeat(3, 1fr); } }
+
+  .kpi-card {
+    background: var(--white);
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .kpi-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .kpi-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .kpi-sub { font-size: 11px; color: var(--muted); }
+  .kpi-bar { height: 4px; border-radius: 2px; background: var(--border); margin-top: 8px; overflow: hidden; }
+  .kpi-bar-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+
+  /* ── MAIN GRID ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* ── QUEUE TABLE ── */
+  .panel {
+    background: var(--white);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title { font-size: 14px; font-weight: 600; }
+  .panel-meta { font-size: 12px; color: var(--muted); }
+
+  .filter-tabs { display: flex; gap: 4px; }
+  .tab {
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'IBM Plex Sans', sans-serif;
+    transition: all 0.15s;
+  }
+  .tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  /* Queue table */
+  .queue-table { width: 100%; border-collapse: collapse; }
+  .queue-table th {
+    padding: 10px 16px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .queue-table td {
+    padding: 12px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .queue-table tr:last-child td { border-bottom: none; }
+  .queue-table tr { transition: background 0.15s; }
+  .queue-table tr:hover td { background: var(--bg); }
+  .queue-table tr.new-entry td { animation: highlight 1.5s ease; }
+  @keyframes highlight { from { background: #FFF9C4; } to { background: transparent; } }
+
+  .token-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 6px;
+    display: inline-block;
+  }
+
+  .status-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    display: inline-block;
+    letter-spacing: 0.03em;
+  }
+
+  .visitor-count {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .v-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--blue-light);
+    border: 1px solid var(--blue);
+  }
+
+  .action-btns { display: flex; gap: 6px; }
+  .act-btn {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid;
+    font-family: 'IBM Plex Sans', sans-serif;
+    transition: opacity 0.15s;
+  }
+  .act-btn:hover { opacity: 0.75; }
+  .act-call { background: var(--green-light); color: var(--green); border-color: #97DEB5; }
+  .act-done { background: var(--blue-light); color: var(--blue); border-color: #97C2F2; }
+  .act-skip { background: var(--amber-light); color: var(--amber); border-color: #FFCC80; }
+
+  /* New arrival flash row */
+  .flash-banner {
+    background: var(--green-light);
+    border-left: 4px solid var(--green);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--green);
+    font-weight: 600;
+    display: none;
+  }
+
+  /* ── RIGHT PANEL ── */
+  .right-col { display: flex; flex-direction: column; gap: 14px; }
+
+  /* Capacity ring */
+  .capacity-panel { padding: 20px; text-align: center; }
+  .ring-container { position: relative; width: 140px; height: 140px; margin: 0 auto 12px; }
+  .ring-svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--border); stroke-width: 14; }
+  .ring-fill { fill: none; stroke-width: 14; stroke-linecap: round; transition: stroke-dasharray 0.8s ease; }
+  .ring-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .ring-num { font-family: 'IBM Plex Mono', monospace; font-size: 28px; font-weight: 600; }
+  .ring-of { font-size: 12px; color: var(--muted); }
+  .capacity-label { font-size: 12px; color: var(--muted); }
+  .capacity-legend { display: flex; gap: 16px; justify-content: center; margin-top: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Slot timeline */
+  .timeline { padding: 16px 20px; }
+  .tl-title { font-size: 13px; font-weight: 600; margin-bottom: 14px; }
+  .tl-slot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .tl-slot:last-child { border-bottom: none; }
+  .tl-time { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); width: 60px; flex-shrink: 0; }
+  .tl-bar-wrap { flex: 1; background: var(--bg); border-radius: 4px; height: 6px; overflow: hidden; }
+  .tl-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+  .tl-count { font-family: 'IBM Plex Mono', monospace; font-size: 11px; width: 36px; text-align: right; color: var(--muted); }
+  .tl-active { background: var(--blue-light); border-radius: 6px; padding: 4px 6px; margin: -4px -6px; }
+
+  /* Token display widget */
+  .token-display {
+    background: var(--navy);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    color: #fff;
+  }
+  .td-label { font-size: 10px; letter-spacing: 0.1em; color: rgba(255,255,255,0.45); text-transform: uppercase; margin-bottom: 8px; }
+  .td-token {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 48px;
+    font-weight: 600;
+    color: #fff;
+    line-height: 1;
+    animation: tokenPop 0.4s ease;
+  }
+  @keyframes tokenPop { from { transform: scale(1.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .td-name { font-size: 14px; color: rgba(255,255,255,0.7); margin-top: 6px; }
+  .td-counter { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 4px; }
+  .td-call-btn {
+    margin-top: 14px;
+    background: #1A5CA8;
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    transition: background 0.15s;
+  }
+  .td-call-btn:hover { background: #2270CC; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 70px; right: 20px; z-index: 500;
+    background: var(--green);
+    color: #fff;
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    transform: translateX(120%);
+    transition: transform 0.3s ease;
+    min-width: 240px;
+  }
+  .toast.show { transform: translateX(0); }
+  .toast-title { font-size: 12px; opacity: 0.85; margin-bottom: 2px; }
+  .toast-body { font-size: 14px; }
+</style>
+</head>
+<body>
+
+<!-- Top Nav -->
+<div class="topnav">
+  <div class="topnav-left">
+    <div class="nav-logo">🏛</div>
+    <div class="nav-title">
+      <h1>IGR Queue Management System</h1>
+      <p>Real-time registration flow dashboard</p>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="live-chip"><div class="live-dot"></div> LIVE</div>
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="sro-badge">SRO Pune-3</div>
+  </div>
+</div>
+
+<!-- Dashboard -->
+<div class="dashboard">
+
+  <!-- KPI Row -->
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Checked In</div>
+      <div class="kpi-num" id="kpiCheckedIn" style="color:var(--green)">8</div>
+      <div class="kpi-sub" id="kpiCheckedSub">of 25 capacity</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="kpiCheckedBar" style="background:var(--green); width:32%"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Waiting</div>
+      <div class="kpi-num" id="kpiWaiting" style="color:var(--amber)">11</div>
+      <div class="kpi-sub">in queue now</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="kpiWaitBar" style="background:var(--amber); width:44%"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Completed</div>
+      <div class="kpi-num" id="kpiDone" style="color:var(--blue)">5</div>
+      <div class="kpi-sub">registered today</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="kpiDoneBar" style="background:var(--blue); width:20%"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Slots Left</div>
+      <div class="kpi-num" id="kpiLeft" style="color:var(--red)">6</div>
+      <div class="kpi-sub">before capacity</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="kpiLeftBar" style="background:var(--red); width:24%"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Wait Time</div>
+      <div class="kpi-num" id="kpiAvgWait" style="color:var(--purple)">18</div>
+      <div class="kpi-sub">minutes</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="kpiWaitTimeBar" style="background:var(--purple); width:36%"></div></div>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid">
+
+    <!-- Queue Table -->
+    <div>
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Live Queue — 04 Jun 2025</div>
+            <div class="panel-meta" id="lastUpdate">Last update: just now</div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center">
+            <div class="filter-tabs">
+              <button class="tab active" onclick="filterQueue('all',this)">All</button>
+              <button class="tab" onclick="filterQueue('waiting',this)">Waiting</button>
+              <button class="tab" onclick="filterQueue('in-progress',this)">In Progress</button>
+              <button class="tab" onclick="filterQueue('done',this)">Done</button>
+            </div>
+            <button onclick="addDemoEntry()" style="background:var(--navy);color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;font-family:'IBM Plex Sans',sans-serif">+ Simulate Scan</button>
+          </div>
+        </div>
+
+        <!-- New arrival flash -->
+        <div class="flash-banner" id="flashBanner">
+          <span id="flashText">✓ New arrival scanned — SRO-034 assigned to Rajesh Kumar Sharma</span>
+          <span style="font-size:11px;opacity:0.7">auto-dismissed in 3s</span>
+        </div>
+
+        <table class="queue-table">
+          <thead>
+            <tr>
+              <th>SRO Token</th>
+              <th>Applicant</th>
+              <th>PDE Reference</th>
+              <th>Article</th>
+              <th>Visitors</th>
+              <th>Check-in</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="queueBody">
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right column -->
+    <div class="right-col">
+
+      <!-- Now serving -->
+      <div class="panel token-display">
+        <div class="td-label">Now Serving</div>
+        <div class="td-token" id="nowToken">SRO-028</div>
+        <div class="td-name" id="nowName">Priya Nair</div>
+        <div class="td-counter" id="nowCounter">Counter 2 · Est. remaining: 12 min</div>
+        <button class="td-call-btn" onclick="callNext()">Call Next →</button>
+      </div>
+
+      <!-- Capacity ring -->
+      <div class="panel capacity-panel">
+        <div class="panel-header" style="padding:0 0 12px; border:none">
+          <div class="panel-title">Slot Capacity</div>
+          <div class="panel-meta">10:00 AM – 11:00 AM</div>
+        </div>
+        <div class="ring-container">
+          <svg class="ring-svg" viewBox="0 0 140 140" width="140" height="140">
+            <circle class="ring-bg" cx="70" cy="70" r="56"/>
+            <circle class="ring-fill" id="ringFill" cx="70" cy="70" r="56"
+              stroke="#0F7B3C"
+              stroke-dasharray="141 210"
+              stroke-dashoffset="0"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-num" id="ringNum">19</div>
+            <div class="ring-of">of 25</div>
+          </div>
+        </div>
+        <div class="capacity-label">Total persons occupying slot</div>
+        <div class="capacity-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Checked in</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div>Waiting</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--border)"></div>Available</div>
+        </div>
+      </div>
+
+      <!-- Slot timeline -->
+      <div class="panel timeline">
+        <div class="tl-title">Slot Distribution — Today</div>
+        <div id="timelineSlots"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <div class="toast-title" id="toastTitle">New scan received</div>
+  <div class="toast-body" id="toastBody">SRO-034 · Rajesh Kumar Sharma</div>
+</div>
+
+<script>
+// ── Configuration ──
+const API_BASE = window.location.origin;
+const SRO_CODE = 'MH-PUNE-03';
+const CAPACITY = 25;
+
+let queue = [];
+let currentFilter = 'all';
+
+// ── Socket.IO connection ──
+const socket = io(API_BASE);
+socket.on('connect', () => {
+  console.log('Connected to server:', socket.id);
+  socket.emit('join-sro', SRO_CODE);
+});
+
+socket.on('new-checkin', (data) => {
+  const entry = {
+    sroToken: data.sroToken,
+    name: data.applicantName,
+    ref: data.pdeRef,
+    article: data.article || 'Art.25–Sale',
+    visitors: data.visitorCount,
+    checkIn: data.checkInTime || getTime(),
+    status: 'waiting',
+    isNew: true
+  };
+  queue.push(entry);
+  renderQueue();
+
+  // Flash banner
+  const banner = document.getElementById('flashBanner');
+  document.getElementById('flashText').textContent = `✓ New arrival scanned — ${data.sroToken} assigned to ${data.applicantName}`;
+  banner.style.display = 'flex';
+  setTimeout(() => { banner.style.display = 'none'; }, 3000);
+
+  showToast('Scan Received', `${data.sroToken} · ${data.applicantName} · ${data.visitorCount} visitor${data.visitorCount>1?'s':''}`, 'success');
+});
+
+socket.on('status-change', (data) => {
+  const entry = queue.find(x => x.sroToken === data.sroToken);
+  if (entry) {
+    if (data.status === 'in-progress') {
+      queue.forEach(x => { if (x.status === 'in-progress') x.status = 'waiting'; });
+    }
+    entry.status = data.status;
+    renderQueue();
+  }
+});
+
+socket.on('now-serving', (data) => {
+  document.getElementById('nowToken').textContent = data.sroToken;
+  document.getElementById('nowName').textContent = data.applicantName;
+  document.getElementById('nowCounter').textContent = `Counter ${data.counterNumber} · Est. remaining: ${8+Math.floor(Math.random()*10)} min`;
+});
+
+// ── Load initial queue from API ──
+async function loadQueue() {
+  try {
+    const resp = await fetch(`${API_BASE}/api/queue?sro=${SRO_CODE}`);
+    const data = await resp.json();
+
+    queue = data.entries.map(e => ({
+      sroToken: e.sro_token,
+      name: e.applicant_name,
+      ref: e.pde_ref,
+      article: e.article || '',
+      visitors: e.visitor_count,
+      checkIn: e.check_in_time,
+      status: e.status,
+      isNew: false
+    }));
+
+    if (data.nowServing) {
+      document.getElementById('nowToken').textContent = data.nowServing.sro_token;
+      document.getElementById('nowName').textContent = data.nowServing.applicant_name;
+    }
+
+    renderQueue();
+  } catch (err) {
+    console.error('Failed to load queue:', err);
+    showToast('Connection Error', 'Could not load queue data from server', 'error');
+  }
+}
+
+// ── Demo arrivals for simulation ──
+const demoArrivals = [
+  { name:'Rajesh Kumar Sharma', ref:'PDE/2025/MH/0047821', article:'Art.25–Sale', visitors:3 },
+  { name:'Anita Joshi',         ref:'PDE/2025/MH/0047856', article:'Art.25–Sale', visitors:2 },
+  { name:'Sanjay Pawar',        ref:'PDE/2025/MH/0047862', article:'Art.36–Gift', visitors:1 },
+  { name:'Rekha Deshpande',     ref:'PDE/2025/MH/0047870', article:'Art.53–PoA',  visitors:2 },
+  { name:'Vikram Chavan',       ref:'PDE/2025/MH/0047878', article:'Art.25–Sale', visitors:3 },
+];
+let demoArrIdx = 0;
+
+// Simulate a check-in via the API (demo button)
+async function addDemoEntry() {
+  const d = demoArrivals[demoArrIdx % demoArrivals.length];
+  demoArrIdx++;
+
+  try {
+    const resp = await fetch(`${API_BASE}/api/checkin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pdeRef: d.ref,
+        bookingToken: 'B-0' + (50 + demoArrIdx),
+        visitors: Array.from({length: d.visitors}, (_, i) => ({ name: i === 0 ? d.name : `Visitor ${i+1}`, role: i === 0 ? 'Buyer' : 'Co-Buyer' })),
+        article: d.article,
+        scheduledTime: getTime(),
+        sroCode: SRO_CODE
+      })
+    });
+
+    const data = await resp.json();
+    if (!resp.ok) {
+      showToast('Check-in Failed', data.message || data.error, 'error');
+    }
+    // Socket event will handle adding to queue
+  } catch (err) {
+    showToast('Network Error', 'Could not reach server', 'error');
+  }
+}
+
+// ── Helpers ──
+function statusConfig(s) {
+  const map = {
+    'waiting':     { bg:'var(--amber-light)', color:'var(--amber)',  label:'Waiting' },
+    'in-progress': { bg:'var(--blue-light)',  color:'var(--blue)',   label:'In Progress' },
+    'done':        { bg:'var(--green-light)', color:'var(--green)',  label:'Done' },
+    'skipped':     { bg:'#FFF0F0',            color:'var(--red)',    label:'Skipped' },
+  };
+  return map[s] || map['waiting'];
+}
+
+function visitorDots(n) {
+  return Array.from({length: n}, (_, i) =>
+    `<div class="v-dot" title="Visitor ${i+1}"></div>`
+  ).join('') + ` <span style="margin-left:4px">${n}</span>`;
+}
+
+function getTime() {
+  return new Date().toTimeString().slice(0,5);
+}
+
+// ── Render queue ──
+function renderQueue() {
+  const body = document.getElementById('queueBody');
+  const filtered = currentFilter === 'all' ? queue : queue.filter(r => r.status === currentFilter);
+
+  body.innerHTML = filtered.map((r) => {
+    const sc = statusConfig(r.status);
+    const rowNew = r.isNew ? ' class="new-entry"' : '';
+    return `<tr${rowNew}>
+      <td><span class="token-badge" style="background:${sc.bg};color:${sc.color};border:1px solid ${sc.color}40">${r.sroToken}</span></td>
+      <td style="font-weight:500">${r.name}</td>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">${r.ref}</td>
+      <td style="font-size:12px">${r.article}</td>
+      <td><div class="visitor-count">${visitorDots(r.visitors)}</div></td>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted)">${r.checkIn}</td>
+      <td><span class="status-pill" style="background:${sc.bg};color:${sc.color}">${sc.label}</span></td>
+      <td>
+        <div class="action-btns">
+          ${r.status === 'waiting' ? `<button class="act-btn act-call" onclick="callToken('${r.sroToken}')">Call</button>` : ''}
+          ${r.status === 'in-progress' ? `<button class="act-btn act-done" onclick="markDone('${r.sroToken}')">Done</button>` : ''}
+          ${r.status !== 'done' && r.status !== 'skipped' ? `<button class="act-btn act-skip" onclick="skipToken('${r.sroToken}')">Skip</button>` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Clear new flags
+  queue.forEach(r => r.isNew = false);
+
+  updateKPIs();
+  updateRing();
+}
+
+function updateKPIs() {
+  const checkedIn = queue.filter(r => r.status !== 'done').length;
+  const waiting = queue.filter(r => r.status === 'waiting').length;
+  const done = queue.filter(r => r.status === 'done').length;
+  const left = Math.max(0, CAPACITY - checkedIn);
+  const avgWait = waiting > 0 ? 8 + waiting * 2 : 0;
+
+  document.getElementById('kpiCheckedIn').textContent = checkedIn;
+  document.getElementById('kpiWaiting').textContent = waiting;
+  document.getElementById('kpiDone').textContent = done;
+  document.getElementById('kpiLeft').textContent = left;
+  document.getElementById('kpiAvgWait').textContent = avgWait;
+  document.getElementById('kpiCheckedSub').textContent = `of ${CAPACITY} capacity`;
+
+  document.getElementById('kpiCheckedBar').style.width = Math.round((checkedIn/CAPACITY)*100)+'%';
+  document.getElementById('kpiWaitBar').style.width = Math.round((waiting/CAPACITY)*100)+'%';
+  document.getElementById('kpiDoneBar').style.width = Math.round((done/CAPACITY)*100)+'%';
+  document.getElementById('kpiLeftBar').style.width = Math.round((left/CAPACITY)*100)+'%';
+  document.getElementById('kpiWaitTimeBar').style.width = Math.min(100, Math.round((avgWait/60)*100))+'%';
+
+  document.getElementById('lastUpdate').textContent = 'Last update: just now';
+}
+
+function updateRing() {
+  const total = queue.filter(r => r.status !== 'done').length;
+  const circ = 2 * Math.PI * 56;
+  const filled = (total / CAPACITY) * circ;
+  const color = total >= 22 ? '#C0392B' : total >= 18 ? '#9A5F00' : '#0F7B3C';
+  document.getElementById('ringFill').setAttribute('stroke-dasharray', `${filled.toFixed(1)} ${circ.toFixed(1)}`);
+  document.getElementById('ringFill').setAttribute('stroke', color);
+  document.getElementById('ringNum').textContent = total;
+}
+
+// ── Actions via API ──
+async function callToken(token) {
+  try {
+    await fetch(`${API_BASE}/api/queue/${token}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'in-progress', counterNumber: 1 + Math.floor(Math.random() * 3) })
+    });
+    // Optimistic update
+    const r = queue.find(x => x.sroToken === token);
+    if (r) {
+      queue.forEach(x => { if (x.status === 'in-progress') x.status = 'waiting'; });
+      r.status = 'in-progress';
+      document.getElementById('nowToken').textContent = r.sroToken;
+      document.getElementById('nowName').textContent = r.name;
+      document.getElementById('nowCounter').textContent = `Counter ${1+Math.floor(Math.random()*3)} · Est. remaining: ${8+Math.floor(Math.random()*10)} min`;
+      renderQueue();
+    }
+  } catch (err) {
+    showToast('Error', 'Failed to call token', 'error');
+  }
+}
+
+async function markDone(token) {
+  try {
+    await fetch(`${API_BASE}/api/queue/${token}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'done' })
+    });
+    const r = queue.find(x => x.sroToken === token);
+    if (r) { r.status = 'done'; renderQueue(); }
+  } catch (err) {
+    showToast('Error', 'Failed to mark done', 'error');
+  }
+}
+
+async function skipToken(token) {
+  try {
+    await fetch(`${API_BASE}/api/queue/${token}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'skipped' })
+    });
+    const r = queue.find(x => x.sroToken === token);
+    if (r) { r.status = 'skipped'; renderQueue(); }
+  } catch (err) {
+    showToast('Error', 'Failed to skip token', 'error');
+  }
+}
+
+function callNext() {
+  const next = queue.find(x => x.status === 'waiting');
+  if (next) callToken(next.sroToken);
+}
+
+function filterQueue(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderQueue();
+}
+
+function showToast(title, body, type = 'success') {
+  const t = document.getElementById('toast');
+  t.style.background = type === 'error' ? 'var(--red)' : type === 'warning' ? '#9A5F00' : 'var(--green)';
+  document.getElementById('toastTitle').textContent = title;
+  document.getElementById('toastBody').textContent = body;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ── Timeline ──
+function renderTimeline() {
+  const slots = [
+    { time:'9:00–10:00',  filled:25, cap:25 },
+    { time:'10:00–11:00', filled:19, cap:25, active:true },
+    { time:'11:00–12:00', filled:8,  cap:25 },
+    { time:'12:00–13:00', filled:3,  cap:25 },
+    { time:'14:00–15:00', filled:0,  cap:25 },
+    { time:'15:00–16:00', filled:0,  cap:25 },
+  ];
+  const container = document.getElementById('timelineSlots');
+  container.innerHTML = slots.map(s => {
+    const pct = Math.round((s.filled/s.cap)*100);
+    const color = pct >= 100 ? 'var(--red)' : pct >= 75 ? 'var(--amber)' : 'var(--green)';
+    return `<div class="tl-slot ${s.active ? 'tl-active' : ''}">
+      <div class="tl-time">${s.time}</div>
+      <div class="tl-bar-wrap">
+        <div class="tl-bar-fill" style="width:${pct}%;background:${color}"></div>
+      </div>
+      <div class="tl-count">${s.filled}/${s.cap}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Clock ──
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toTimeString().slice(0,8);
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Init ──
+loadQueue();
+renderTimeline();
+</script>
+</body>
+</html>
