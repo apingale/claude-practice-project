@@ -4,8 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>IGR Registration Pass</title>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-<script>window.QRCodeLoaded = typeof QRCode !== 'undefined';</script>
+<script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
 
@@ -505,16 +504,18 @@ window.addEventListener('DOMContentLoaded', () => {
   const canvas = document.getElementById('qrCanvas');
   const qrImage = document.getElementById('qrImage');
 
-  // Generate QR client-side using CDN library (always unique)
-  if (typeof QRCode !== 'undefined') {
+  // Generate QR using QRious library
+  if (typeof QRious !== 'undefined') {
     canvas.style.display = 'block';
     qrImage.style.display = 'none';
-    QRCode.toCanvas(canvas, qrPayload, {
-      width: 200,
-      margin: 1,
-      color: { dark: '#0F2649', light: '#FFFFFF' },
-      errorCorrectionLevel: 'M'
-    }, err => { if (err) console.error(err); });
+    new QRious({
+      element: canvas,
+      value: qrPayload,
+      size: 200,
+      foreground: '#0F2649',
+      background: '#FFFFFF',
+      level: 'M'
+    });
   }
 
   // Update DOM from data
