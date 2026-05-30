@@ -513,22 +513,38 @@ function scanFrame() {
 }
 
 // ── Simulate scan with real-looking data ──
-const demoScans = [
-  { ref:"PDE/2025/MH/0047821", token:"B-042", sro:"MH-PUNE-03", date:"2025-06-04", time:"10:30 AM",
-    visitors:3, names:"Rajesh Kumar Sharma|Sunita Sharma|Advocate P.B. Mehta",
-    roles:"Buyer|Co-Buyer|Authorized Rep.", slot:3, cap:25, article:"Art. 25 – Sale", chk:"IGR2025A7F3B" },
-  { ref:"PDE/2025/MH/0047856", token:"B-051", sro:"MH-PUNE-03", date:"2025-06-04", time:"11:00 AM",
-    visitors:2, names:"Anita Joshi|Ramesh Joshi",
-    roles:"Buyer|Co-Buyer", slot:8, cap:25, article:"Art. 25 – Sale", chk:"IGR2025B8G4C" },
-  { ref:"PDE/2025/MH/0047890", token:"B-067", sro:"MH-PUNE-03", date:"2025-06-04", time:"11:30 AM",
-    visitors:1, names:"Suresh Patil",
-    roles:"Owner", slot:14, cap:25, article:"Art. 36 – Gift", chk:"IGR2025C9H5D" }
-];
-let demoIdx = 0;
-
 function simulateScan() {
-  const data = demoScans[demoIdx % demoScans.length];
-  demoIdx++;
+  // Generate random pass data (same as QR Pass page would generate)
+  const FIRST_NAMES = ['Rajesh','Sunita','Manoj','Priya','Anand','Kavita','Suresh','Meera','Vikram','Rekha','Sanjay','Anita','Ravi','Deepa'];
+  const LAST_NAMES = ['Sharma','Patil','Kulkarni','Deshmukh','Joshi','Nair','Pawar','Bhosale','Gokhale','Chavan'];
+  const ARTICLES = ['Art. 25 – Sale','Art. 36 – Gift','Art. 53 – PoA','Art. 57 – Lease'];
+  const ROLES = ['Buyer','Co-Buyer','Seller','Witness','Authorized Rep.'];
+  const TIMES = ['09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM'];
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function randName() { return `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; }
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const visCount = 1 + Math.floor(Math.random() * 3);
+  const mainName = randName();
+  const names = [mainName];
+  const roles = ['Buyer'];
+  for (let i = 1; i < visCount; i++) { names.push(randName()); roles.push(pick(ROLES.slice(1))); }
+
+  const data = {
+    ref: `PDE/2026/MH/${String(Math.floor(Math.random() * 9000000) + 1000000).slice(0,7)}`,
+    token: `B-${String(Math.floor(Math.random() * 900) + 100)}`,
+    sro: 'MH-PUNE-03',
+    date: todayStr,
+    time: pick(TIMES),
+    visitors: visCount,
+    names: names.join('|'),
+    roles: roles.join('|'),
+    slot: Math.floor(Math.random() * 20) + 1,
+    cap: 25,
+    article: pick(ARTICLES),
+    chk: 'IGR' + Date.now().toString(36).toUpperCase().slice(-8)
+  };
   processPass(data);
 }
 
@@ -540,8 +556,8 @@ function processPass(data) {
 
   // Check validity
   const today = new Date().toISOString().split('T')[0];
-  const isValidDate = data.date === today || true; // relaxed for demo
-  const isCorrectSRO = data.sro === 'MH-PUNE-03' || true;
+  const isValidDate = data.date === today;
+  const isCorrectSRO = data.sro === 'MH-PUNE-03';
   const slotsLeft = slotCapacity - (checkedIn + waiting);
   const hasCapacity = slotsLeft > 0;
 

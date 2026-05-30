@@ -400,7 +400,7 @@
       <div class="panel">
         <div class="panel-header">
           <div>
-            <div class="panel-title">Live Queue — 04 Jun 2025</div>
+            <div class="panel-title" id="queueDateLabel">Live Queue</div>
             <div class="panel-meta" id="lastUpdate">Last update: just now</div>
           </div>
           <div style="display:flex; gap:8px; align-items:center">
@@ -810,6 +810,7 @@ setInterval(updateClock, 1000);
 updateClock();
 
 // ── Init ──
+document.getElementById('queueDateLabel').textContent = `Live Queue — ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`;
 loadQueue();
 renderTimeline();
 </script>

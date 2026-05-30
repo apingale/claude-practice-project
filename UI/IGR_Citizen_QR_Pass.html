@@ -438,32 +438,50 @@
 </div>
 
 <script>
-// ── Pass Data — uses today's date so QR is always valid for scanning ──
+// ── Random Data Generators ──
+const FIRST_NAMES = ['Rajesh','Sunita','Manoj','Priya','Anand','Kavita','Suresh','Meera','Vikram','Rekha','Sanjay','Anita','Ravi','Deepa','Amit','Pooja','Arun','Swati','Nitin','Neha','Ashok','Suman','Sachin','Rani','Mohan','Geeta','Prakash','Lata','Dinesh','Seema'];
+const LAST_NAMES = ['Sharma','Patil','Kulkarni','Deshmukh','Joshi','Nair','Pawar','Bhosale','Gokhale','Chavan','More','Deshpande','Jadhav','Kale','Wagh','Sathe','Phadke','Apte','Bhat','Raut'];
+const ROLES = ['Buyer','Co-Buyer','Seller','Witness','Authorized Rep.','Power of Attorney'];
+const DOC_TYPES = ['Sale Deed – Residential Flat','Sale Deed – Plot','Gift Deed – Property','Lease Agreement','Mortgage Deed','Partnership Deed','Release Deed'];
+const ARTICLES = ['Art. 25 – Sale','Art. 36 – Gift','Art. 53 – PoA','Art. 57 – Lease','Art. 40 – Mortgage'];
+const TIMES = ['09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','02:00 PM','02:30 PM','03:00 PM'];
+
+function randomFrom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randomName() { return `${randomFrom(FIRST_NAMES)} ${randomFrom(LAST_NAMES)}`; }
+function randomRef() { return `PDE/2026/MH/${String(Math.floor(Math.random() * 9000000) + 1000000).slice(0,7)}`; }
+function randomToken() { return `B-${String(Math.floor(Math.random() * 900) + 100)}`; }
+function randomChecksum() { return 'IGR' + Date.now().toString(36).toUpperCase().slice(-8); }
+
+// ── Generate unique pass data on every page load ──
 const today = new Date();
 const todayISO = today.toISOString().split('T')[0];
 const todayFormatted = today.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
 
+const applicantName = randomName();
+const visitorCount = 1 + Math.floor(Math.random() * 3); // 1 to 3 visitors
+const visitors = [];
+visitors.push({ id: 1, name: applicantName, role: 'Buyer' });
+for (let i = 2; i <= visitorCount; i++) {
+  visitors.push({ id: i, name: randomName(), role: randomFrom(ROLES.slice(1)) });
+}
+
 const passData = {
-  applicantName: "Rajesh Kumar Sharma",
-  pdeRef: "PDE/2025/MH/0047821",
-  bookingToken: "B-042",
-  schedTime: "10:30 AM",
+  applicantName,
+  pdeRef: randomRef(),
+  bookingToken: randomToken(),
+  schedTime: randomFrom(TIMES),
   schedDate: todayFormatted,
   sroCode: "MH-PUNE-03",
   sroName: "Sub-Registrar Office, Pune-3",
   sroAddress: "Camp Area, Pune – 411001, Maharashtra",
-  docType: "Sale Deed – Residential Flat",
-  articleType: "Art. 25 – Sale",
-  slotNumber: 3,
+  docType: randomFrom(DOC_TYPES),
+  articleType: randomFrom(ARTICLES),
+  slotNumber: Math.floor(Math.random() * 20) + 1,
   slotCapacity: 25,
-  visitors: [
-    { id: 1, name: "Rajesh Kumar Sharma", role: "Buyer" },
-    { id: 2, name: "Sunita Sharma", role: "Co-Buyer" },
-    { id: 3, name: "Advocate P.B. Mehta", role: "Authorized Rep." }
-  ],
+  visitors,
   issuedAt: new Date().toISOString(),
   validFor: todayISO,
-  checksum: "IGR2025A7F3B"
+  checksum: randomChecksum()
 };
 
 // ── Build QR payload (same format Scanner App expects) ──
@@ -482,31 +500,22 @@ const qrPayload = JSON.stringify({
   chk: passData.checksum
 });
 
-// ── Generate QR Code ──
+// ── Generate QR Code (client-side, unique every refresh) ──
 window.addEventListener('DOMContentLoaded', () => {
   const canvas = document.getElementById('qrCanvas');
   const qrImage = document.getElementById('qrImage');
 
-  // Try server-generated QR first (works without CDN)
-  const apiBase = window.location.origin;
-  qrImage.src = `${apiBase}/api/qr/${encodeURIComponent(passData.pdeRef)}`;
-  qrImage.onload = () => {
-    qrImage.style.display = 'block';
-    canvas.style.display = 'none';
-  };
-  qrImage.onerror = () => {
-    // Fallback: use CDN library if available
-    if (typeof QRCode !== 'undefined') {
-      canvas.style.display = 'block';
-      qrImage.style.display = 'none';
-      QRCode.toCanvas(canvas, qrPayload, {
-        width: 200,
-        margin: 1,
-        color: { dark: '#0F2649', light: '#FFFFFF' },
-        errorCorrectionLevel: 'H'
-      }, err => { if (err) console.error(err); });
-    }
-  };
+  // Generate QR client-side using CDN library (always unique)
+  if (typeof QRCode !== 'undefined') {
+    canvas.style.display = 'block';
+    qrImage.style.display = 'none';
+    QRCode.toCanvas(canvas, qrPayload, {
+      width: 200,
+      margin: 1,
+      color: { dark: '#0F2649', light: '#FFFFFF' },
+      errorCorrectionLevel: 'M'
+    }, err => { if (err) console.error(err); });
+  }
 
   // Update DOM from data
   document.getElementById('applicantName').textContent = passData.applicantName;
